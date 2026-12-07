@@ -90,13 +90,72 @@
   }
 
   @media print {
-    body { background: #fff; }
+    body:not(.print-bw),
+    body:not(.print-bw) * {
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+      color-adjust: exact !important;
+    }
+    body.print-bw,
+    body.print-bw * {
+      -webkit-print-color-adjust: economy !important;
+      print-color-adjust: economy !important;
+      color-adjust: economy !important;
+      filter: grayscale(100%) contrast(1.08) !important;
+      background-image: none !important;
+      box-shadow: none !important;
+    }
+    body.print-bw,
+    body.print-bw #contract-printable-area,
+    body.print-bw .contractor-card {
+      background: #ffffff !important;
+      color: #000000 !important;
+    }
+    body.print-bw table {
+      border-collapse: collapse !important;
+      border: 2px solid #000000 !important;
+      width: 100% !important;
+    }
+    body.print-bw thead th,
+    body.print-bw thead td {
+      background: #e2e8f0 !important;
+      color: #000000 !important;
+      font-weight: 900 !important;
+      border: 1.5px solid #000000 !important;
+      border-bottom: 2px solid #000000 !important;
+    }
+    body.print-bw tbody td,
+    body.print-bw tbody th {
+      background: #ffffff !important;
+      color: #000000 !important;
+      border: 1px solid #1e293b !important;
+    }
+    body.print-bw tbody tr:nth-child(even) td {
+      background: #f8fafc !important;
+    }
+    body.print-bw tfoot td,
+    body.print-bw tfoot th {
+      background: #e2e8f0 !important;
+      color: #000000 !important;
+      font-weight: 900 !important;
+      border: 1.5px solid #000000 !important;
+      border-top: 2px solid #000000 !important;
+    }
+    body.print-bw .badge-boards,
+    body.print-bw .badge-m3,
+    body.print-bw .badge-price {
+      background: #f1f5f9 !important;
+      color: #000000 !important;
+      border: 1.5px solid #000000 !important;
+      box-shadow: none !important;
+    }
     .no-print { display: none !important; }
     .print-only { display: block !important; }
     .contractor-card {
       page-break-inside: avoid;
+      break-inside: avoid;
       box-shadow: none !important;
-      border: 1px solid #999 !important;
+      border: 1px solid #888888 !important;
       transform: none !important;
     }
     .contractor-card:hover { transform: none; }
@@ -109,6 +168,35 @@
   .badge-price { background: linear-gradient(135deg, #d1fae5, #6ee7b7); color: #065f46; }
 
   .editing-row { background: #fef3c7 !important; animation: pulseSoft 1.5s ease-in-out infinite; }
+
+  body.printing-contract:not(.print-bw),
+  body.printing-contract:not(.print-bw) * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    color-adjust: exact !important;
+  }
+  body.printing-contract > *:not(#contract-modal) { display: none !important; }
+  body.printing-contract #contract-modal {
+    position: static !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    display: block !important;
+  }
+  body.printing-contract #contract-modal > div {
+    max-width: 100% !important;
+    max-height: none !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+  }
+  body.printing-contract #contract-printable-area {
+    padding: 12px !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+
 </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -560,7 +648,15 @@
             </h2>
             <p class="text-xs text-slate-500 mt-1">إجمالي كل مقاول: عدد الألواح + التكعيب + السعر</p>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200" title="وضع ألوان الطباعة">
+              <button type="button" id="print-mode-color" onclick="setPrintColorMode('color')" class="px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-white text-wood-900 shadow-xs transition cursor-pointer flex items-center gap-1">
+                <i class="fa-solid fa-palette text-amber-600"></i><span>ألوان</span>
+              </button>
+              <button type="button" id="print-mode-bw" onclick="setPrintColorMode('bw')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer flex items-center gap-1">
+                <i class="fa-solid fa-file-lines text-slate-500"></i><span>أبيض وأسود</span>
+              </button>
+            </div>
             <button type="button" onclick="printAll()" id="btn-print-all" class="bg-gradient-to-l from-slate-800 to-slate-900 hover:from-slate-700 hover:to-slate-800 text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 disabled:opacity-40 cursor-pointer shadow-sm">
               <i class="fa-solid fa-print"></i><span class="hidden sm:inline">طباعة الكل</span><span class="sm:hidden">طباعة</span>
             </button>
@@ -947,6 +1043,10 @@
     const fromItems = allItems.map(it => it.contractor).filter(Boolean);
     setKnownNames([...existingNames, ...fromItems]);
 
+    const savedPrintMode = safeStorageGet(PRINT_MODE_KEY, 'color');
+    currentPrintMode = (savedPrintMode === 'bw') ? 'bw' : 'color';
+    if (currentPrintMode === 'bw') document.body.classList.add('print-bw');
+    updatePrintModeButtons();
     renderAll();
     calculate();
 
@@ -1327,6 +1427,7 @@
                 </div>
               </div>
               <div class="flex items-center gap-1.5 sm:gap-2 no-print flex-wrap">
+                <button type="button" data-contract-name="${escapeHtml(name)}" class="contract-btn bg-gradient-to-l from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-wood-950 text-xs font-extrabold px-3 py-2 rounded-lg transition flex items-center gap-1.5 cursor-pointer shadow-sm" title="تحويل إلى عقد شراء خشب"><i class="fa-solid fa-file-contract"></i><span>عقد شراء</span></button>
                 <button type="button" data-copy-name="${escapeHtml(name)}" class="copy-btn bg-gradient-to-l from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-600 text-white text-xs font-bold px-3 py-2 rounded-lg transition flex items-center gap-1.5 cursor-pointer shadow-sm">
                   <i class="fa-brands fa-whatsapp"></i><span class="hidden sm:inline">واتساب</span>
                 </button>
@@ -1402,9 +1503,22 @@
 
     list.innerHTML = html;
 
+    const listContainer = document.getElementById('contractors-list');
+    if (listContainer && !listContainer.dataset.contractBound) {
+      listContainer.dataset.contractBound = '1';
+      listContainer.addEventListener('click', (e) => {
+        const btn = e.target.closest('.contract-btn');
+        if (btn && btn.dataset.contractName) {
+          openContractModal(btn.dataset.contractName);
+        }
+      });
+    }
+
+
     list.querySelectorAll('.del-btn').forEach(btn => btn.addEventListener('click', () => deleteItem(btn.dataset.delId)));
     list.querySelectorAll('.edit-btn').forEach(btn => btn.addEventListener('click', () => editItem(btn.dataset.editId)));
     list.querySelectorAll('.copy-btn').forEach(btn => btn.addEventListener('click', () => copyContractor(btn.dataset.copyName)));
+    list.querySelectorAll('.contract-btn').forEach(btn => btn.addEventListener('click', () => openContractModal(btn.dataset.contractName)));
     list.querySelectorAll('.print-btn').forEach(btn => btn.addEventListener('click', () => printContractor(btn.dataset.printName)));
     list.querySelectorAll('.rename-btn').forEach(btn => btn.addEventListener('click', () => openRenameModal(btn.dataset.renameName)));
     list.querySelectorAll('.del-contractor-btn').forEach(btn => btn.addEventListener('click', () => deleteContractor(btn.dataset.delContractor)));
@@ -1517,6 +1631,258 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => t.classList.add('opacity-0', 'translate-y-4', 'pointer-events-none'), 3000);
   }
+
+const PRINT_MODE_KEY = 'wood_print_color_mode_v1';
+  let currentPrintMode = 'color';
+
+  function setPrintColorMode(mode) {
+    currentPrintMode = (mode === 'bw') ? 'bw' : 'color';
+    safeStorageSet(PRINT_MODE_KEY, currentPrintMode);
+    if (currentPrintMode === 'bw') {
+      document.body.classList.add('print-bw');
+    } else {
+      document.body.classList.remove('print-bw');
+    }
+    updatePrintModeButtons();
+    showToast(currentPrintMode === 'bw' ? 'تم اختيار الطباعة: أبيض وأسود' : 'تم اختيار الطباعة: ألوان', 'info');
+  }
+
+  function updatePrintModeButtons() {
+    const isBw = currentPrintMode === 'bw';
+    const cMain = document.getElementById('print-mode-color');
+    const bMain = document.getElementById('print-mode-bw');
+    if (cMain && bMain) {
+      cMain.className = isBw
+        ? 'px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer flex items-center gap-1'
+        : 'px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-white text-wood-900 shadow-xs transition cursor-pointer flex items-center gap-1';
+      bMain.className = isBw
+        ? 'px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-slate-800 text-white shadow-xs transition cursor-pointer flex items-center gap-1'
+        : 'px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer flex items-center gap-1';
+    }
+
+    const cMod = document.getElementById('contract-print-mode-color');
+    const bMod = document.getElementById('contract-print-mode-bw');
+    if (cMod && bMod) {
+      cMod.className = isBw
+        ? 'px-2.5 py-1 rounded-lg text-xs font-bold text-wood-100 hover:bg-white/10 transition cursor-pointer flex items-center gap-1'
+        : 'px-2.5 py-1 rounded-lg text-xs font-extrabold bg-gold-500 text-wood-950 transition cursor-pointer flex items-center gap-1';
+      bMod.className = isBw
+        ? 'px-2.5 py-1 rounded-lg text-xs font-extrabold bg-white text-wood-950 transition cursor-pointer flex items-center gap-1'
+        : 'px-2.5 py-1 rounded-lg text-xs font-bold text-wood-100 hover:bg-white/10 transition cursor-pointer flex items-center gap-1';
+    }
+  }
+
+  // ============ عقد شراء أخشاب - الديار المعمارية ============
+  function openContractModal(contractorName) {
+    const cleanName = String(contractorName || '').trim();
+    const items = allItems.filter(it => it.contractor === cleanName);
+    if (!cleanName || !items.length) {
+      showToast('لا توجد بنود لهذا المقاول لإنشاء عقد', 'error');
+      return;
+    }
+
+    const modal = document.getElementById('contract-modal');
+    if (!modal) {
+      showToast('تعذر العثور على نافذة العقد', 'error');
+      return;
+    }
+
+    const now = new Date();
+    const formattedDate = now.toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
+    const dayName = now.toLocaleDateString('ar-EG', { weekday: 'long' });
+
+    const dateEl = document.getElementById('contract-date');
+    const dayEl = document.getElementById('contract-day-name');
+    const dateInlineEl = document.getElementById('contract-date-inline');
+    const contractorEl = document.getElementById('contract-contractor-name');
+    const tbodyEl = document.getElementById('contract-items-tbody');
+    const tfootEl = document.getElementById('contract-items-tfoot');
+
+    if (dateEl) dateEl.textContent = formattedDate;
+    if (dayEl) dayEl.textContent = dayName;
+    if (dateInlineEl) dateInlineEl.textContent = formattedDate;
+    if (contractorEl) contractorEl.textContent = cleanName;
+
+    let totalQty = 0;
+    let totalM3 = 0;
+    let totalPrice = 0;
+
+    const tbodyHtml = items.map((it, idx) => {
+      const qty = Number(it.qty) || 0;
+      const singleM3 = Number(it.singleM3) || 0;
+      const itemM3 = Number(it.totalM3) || 0;
+      const itemPrice = Number(it.totalPrice) || 0;
+      const pricePerM3 = Number(it.pricePerM3) || 0;
+
+      totalQty += qty;
+      totalM3 += itemM3;
+      totalPrice += itemPrice;
+
+      const unitPriceText = pricePerM3 > 0
+        ? pricePerM3.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' ج'
+        : (itemPrice > 0 && itemM3 > 0
+            ? (itemPrice / itemM3).toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' ج'
+            : '-');
+      const rowPriceText = itemPrice > 0
+        ? itemPrice.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' ج'
+        : '-';
+
+      return `
+        <tr>
+          <td class="py-2 px-3 border-l border-slate-200 font-bold text-slate-600">${idx + 1}</td>
+          <td class="py-2 px-3 border-l border-slate-200 font-bold text-slate-900">${escapeHtml(it.dimLabel || '')}</td>
+          <td class="py-2 px-3 border-l border-slate-200 text-center font-extrabold">${qty}</td>
+          <td class="py-2 px-3 border-l border-slate-200 text-center font-mono text-xs text-slate-600">${singleM3.toFixed(5)} م³</td>
+          <td class="py-2 px-3 border-l border-slate-200 text-center font-extrabold text-wood-950">${itemM3.toFixed(4)} م³</td>
+          <td class="py-2 px-3 border-l border-slate-200 text-center text-slate-700">${unitPriceText}</td>
+          <td class="py-2 px-3 text-center font-extrabold text-emerald-800">${rowPriceText}</td>
+        </tr>
+      `;
+    }).join('');
+
+    if (tbodyEl) tbodyEl.innerHTML = tbodyHtml;
+    if (tfootEl) {
+      tfootEl.innerHTML = `
+        <tr>
+          <td colspan="2" class="py-2.5 px-3 border-l border-wood-300">الإجمالي التفصيلي</td>
+          <td class="py-2.5 px-3 border-l border-wood-300 text-center">${totalQty} لوح</td>
+          <td class="py-2.5 px-3 border-l border-wood-300"></td>
+          <td class="py-2.5 px-3 border-l border-wood-300 text-center">${totalM3.toFixed(4)} م³</td>
+          <td class="py-2.5 px-3 border-l border-wood-300"></td>
+          <td class="py-2.5 px-3 text-center text-emerald-900">${totalPrice > 0 ? totalPrice.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' ج' : '-'}</td>
+        </tr>
+      `;
+    }
+
+    modal.classList.remove('hidden');
+  }
+
+  function closeContractModal() {
+    const modal = document.getElementById('contract-modal');
+    if (modal) modal.classList.add('hidden');
+  }
+
+  function printContractDocument() {
+    document.body.classList.add('printing-contract');
+    window.print();
+    setTimeout(() => {
+      document.body.classList.remove('printing-contract');
+    }, 500);
+  }
+
 </script>
+
+  <!-- Contract Modal (عقد شراء خشب - الديار المعمارية) -->
+  <div id="contract-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full border border-wood-200 overflow-hidden my-auto max-h-[92vh] flex flex-col">
+      <!-- Modal Top Bar (no-print) -->
+      <div class="bg-gradient-to-l from-wood-900 to-wood-800 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 shrink-0 no-print">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-file-contract text-gold-400 text-lg"></i>
+          <div>
+            <h3 class="text-sm sm:text-base font-extrabold">عقد شراء أخشاب — الديار المعمارية</h3>
+            <p class="text-[11px] text-wood-200">معاينة العقد التفصيلي للمقاول والطباعة المباشرة</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <div class="inline-flex rounded-xl bg-white/10 p-1 border border-white/15" title="وضع ألوان طباعة العقد">
+            <button type="button" id="contract-print-mode-color" onclick="setPrintColorMode('color')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-gold-500 text-wood-950 transition cursor-pointer flex items-center gap-1">
+              <i class="fa-solid fa-palette"></i><span>ألوان</span>
+            </button>
+            <button type="button" id="contract-print-mode-bw" onclick="setPrintColorMode('bw')" class="px-2.5 py-1 rounded-lg text-xs font-bold text-wood-100 hover:bg-white/10 transition cursor-pointer flex items-center gap-1">
+              <i class="fa-solid fa-file-lines"></i><span>أبيض وأسود</span>
+            </button>
+          </div>
+          <button type="button" onclick="printContractDocument()" class="bg-gold-500 hover:bg-gold-400 text-wood-950 text-xs font-extrabold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 cursor-pointer shadow-sm">
+            <i class="fa-solid fa-print"></i>
+            <span>طباعة العقد</span>
+          </button>
+          <button type="button" onclick="closeContractModal()" class="bg-white/15 hover:bg-white/25 text-white text-xs font-bold px-3 py-2 rounded-xl transition flex items-center gap-1 cursor-pointer">
+            <i class="fa-solid fa-xmark"></i>
+            <span>إغلاق</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Contract Printable Body -->
+      <div id="contract-printable-area" class="p-5 sm:p-8 overflow-y-auto bg-white text-slate-900 space-y-6 flex-1" dir="rtl">
+        <!-- Contract Header -->
+        <div class="border-b-4 border-wood-800 pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <p class="text-xs font-extrabold text-wood-700 tracking-wide">شركة الديار المعمارية</p>
+            <h2 class="text-xl sm:text-2xl font-black text-wood-950 mt-0.5">عقد شراء أخشاب</h2>
+            <p class="text-xs text-slate-500 mt-1">محرر بناءً على كشف الكميات والمقاسات المعتمدة للمقاول</p>
+          </div>
+          <div class="bg-wood-50 border border-wood-200 rounded-xl px-4 py-2.5 text-xs space-y-1 shrink-0">
+            <div><span class="font-bold text-slate-500">الشركة:</span> <strong class="text-wood-950">الديار المعمارية</strong></div>
+            <div><span class="font-bold text-slate-500">تاريخ التحرير:</span> <strong id="contract-date" class="text-slate-800"></strong></div>
+          </div>
+        </div>
+
+        <!-- Parties & Preamble -->
+        <div class="bg-wood-50/70 border border-wood-200/80 rounded-2xl p-4 sm:p-5 text-sm leading-relaxed space-y-2.5">
+          <p class="font-bold text-slate-800">
+            إنه في يوم <span id="contract-day-name" class="underline decoration-dotted text-wood-900 font-extrabold"></span> الموافق <span id="contract-date-inline" class="underline decoration-dotted text-wood-900 font-extrabold"></span>، تم الاتفاق بين كل من:
+          </p>
+          <p>
+            <strong class="text-wood-950">الطرف الأول (البائع / الشركة):</strong> شركة <strong>الديار المعمارية</strong>.
+          </p>
+          <p>
+            <strong class="text-wood-950">الطرف الثاني (المشتري / المقاول):</strong> السيد / <strong id="contract-contractor-name" class="text-wood-900 text-base underline decoration-wood-400"></strong>.
+          </p>
+          <p class="text-xs text-slate-600 pt-1">
+            اتفق الطرفان على شراء وتوريد كميات الأخشاب الموضحة بالكشف التفصيلي أدناه وفق المقاسات والأسعار المثبتة بكل دقة.
+          </p>
+        </div>
+
+        <!-- Detailed Items Table -->
+        <div class="space-y-2">
+          <h3 class="text-sm sm:text-base font-extrabold text-wood-950 flex items-center gap-2">
+            <span class="w-2 h-5 bg-wood-700 rounded-full inline-block"></span>
+            <span>الكشف التفصيلي للأخشاب</span>
+          </h3>
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-right border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-wood-900 text-white font-bold">
+                  <th class="py-2.5 px-3 border-l border-wood-700">#</th>
+                  <th class="py-2.5 px-3 border-l border-wood-700">المقاس (تخانة × عرض × طول)</th>
+                  <th class="py-2.5 px-3 border-l border-wood-700 text-center">عدد الألواح</th>
+                  <th class="py-2.5 px-3 border-l border-wood-700 text-center">تكعيب الوحدة</th>
+                  <th class="py-2.5 px-3 border-l border-wood-700 text-center">إجمالي التكعيب</th>
+                  <th class="py-2.5 px-3 border-l border-wood-700 text-center">سعر المتر</th>
+                  <th class="py-2.5 px-3 text-center">الإجمالي</th>
+                </tr>
+              </thead>
+              <tbody id="contract-items-tbody" class="divide-y divide-slate-200"></tbody>
+              <tfoot id="contract-items-tfoot" class="bg-wood-100/80 font-extrabold text-wood-950 border-t-2 border-wood-800"></tfoot>
+            </table>
+          </div>
+        </div>
+
+        <!-- Terms Note -->
+        <div class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5 leading-relaxed space-y-1">
+          <p class="font-bold text-slate-800">إقرار واستلام:</p>
+          <p>يقر الطرف الثاني (المقاول) باطلاعه على كافة المقاسات والكميات الواردة بالكشف التفصيلي أعلاه وصحتها، ويلتزم بكافة بنود التعاقد المبرم مع شركة <strong>الديار المعمارية</strong>.</p>
+        </div>
+
+        <!-- Empty Fields for Contractor Name & Signature -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-4">
+          <div class="border-2 border-dashed border-slate-300 rounded-2xl p-4 sm:p-5 space-y-4 bg-white">
+            <div class="text-xs font-extrabold text-slate-700">اسم المقاول (الطرف الثاني):</div>
+            <div class="h-10 border-b-2 border-slate-800"></div>
+            <div class="text-[11px] text-slate-400 text-center">مكان مخصص لكتابة اسم المقاول بخط اليد</div>
+          </div>
+
+          <div class="border-2 border-dashed border-slate-300 rounded-2xl p-4 sm:p-5 space-y-4 bg-white">
+            <div class="text-xs font-extrabold text-slate-700">التوقيع:</div>
+            <div class="h-10 border-b-2 border-slate-800"></div>
+            <div class="text-[11px] text-slate-400 text-center">مكان مخصص لتوقيع المقاول</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
 </body>
 </html>
