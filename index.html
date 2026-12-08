@@ -444,6 +444,10 @@
             <button type="button" onclick="applyWoodPreset('بونتي 5×20', 5, 'cm', 20, 'cm')" class="text-xs font-bold px-2.5 py-1.5 rounded-xl bg-white hover:bg-wood-100 text-wood-900 border border-wood-200 transition cursor-pointer">
               بونتي (5 × 20)
             </button>
+            <button type="button" onclick="applyWoodPreset('قصاير', 2.5, 'cm', 10, 'cm', 1.5, 'm')" class="text-xs font-extrabold px-3 py-1.5 rounded-xl bg-gradient-to-l from-wood-600 to-wood-700 text-white border border-wood-700 hover:from-wood-500 hover:to-wood-600 transition cursor-pointer shadow-xs flex items-center gap-1">
+              <i class="fa-solid fa-ruler-horizontal text-[11px]"></i>
+              <span>قصاير</span>
+            </button>
           </div>
         </div>
 
@@ -516,6 +520,10 @@
             </select>
           </div>
           <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="setDimension('length',1,'m')" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-wood-50 hover:bg-wood-100 text-wood-900 border border-wood-200/80 transition cursor-pointer">1</button>
+            <button type="button" onclick="setDimension('length',1.2,'m')" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-wood-50 hover:bg-wood-100 text-wood-900 border border-wood-200/80 transition cursor-pointer">1.2</button>
+            <button type="button" onclick="setDimension('length',1.5,'m')" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-wood-50 hover:bg-wood-100 text-wood-900 border border-wood-200/80 transition cursor-pointer">1.5</button>
+            <button type="button" onclick="setDimension('length',1.8,'m')" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-wood-50 hover:bg-wood-100 text-wood-900 border border-wood-200/80 transition cursor-pointer">1.8</button>
             <button type="button" onclick="setDimension('length',2,'m')" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-wood-50 hover:bg-wood-100 text-wood-900 border border-wood-200/80 transition cursor-pointer">2</button>
             <button type="button" onclick="setDimension('length',2.4,'m')" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-wood-50 hover:bg-wood-100 text-wood-900 border border-wood-200/80 transition cursor-pointer">2.4</button>
             <button type="button" onclick="setDimension('length',2.7,'m')" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-wood-50 hover:bg-wood-100 text-wood-900 border border-wood-200/80 transition cursor-pointer">2.7</button>
@@ -1132,21 +1140,26 @@
 
   let selectedWoodType = '';
 
-  function applyWoodPreset(typeName, tVal, tUnit, wVal, wUnit) {
+  function applyWoodPreset(typeName, tVal, tUnit, wVal, wUnit, lVal = null, lUnit = 'm') {
     selectedWoodType = typeName;
     document.getElementById('thickness').value = tVal;
     document.getElementById('thickness-unit').value = tUnit;
     document.getElementById('width').value = wVal;
     document.getElementById('width-unit').value = wUnit;
+    if (lVal !== null) {
+      document.getElementById('length').value = lVal;
+      document.getElementById('length-unit').value = lUnit;
+    }
     const badge = document.getElementById('wood-type-badge');
     if (badge) badge.textContent = typeName;
     calculate();
     showToast(`تم اختيار: ${typeName}`, 'info');
   }
 
-  function detectWoodTypeFromDims(tM, wM) {
+  function detectWoodTypeFromDims(tM, wM, lM = null) {
     const tCm = +(tM * 100).toFixed(2);
     const wCm = +(wM * 100).toFixed(2);
+    if (selectedWoodType === 'قصاير') return 'قصاير';
     if (tCm === 7.5 && wCm === 7.5) return 'عروق';
     return selectedWoodType;
   }
@@ -1203,10 +1216,10 @@
     document.getElementById('thickness-converted').textContent = `${+(tM * 100).toFixed(2)} سم`;
     document.getElementById('width-converted').textContent = `${+(wM * 100).toFixed(2)} سم`;
     document.getElementById('length-converted').textContent = `${+(lM).toFixed(2)} متر`;
-    const autoType = detectWoodTypeFromDims(tM, wM);
+    const autoType = detectWoodTypeFromDims(tM, wM, lM);
     const woodBadge = document.getElementById('wood-type-badge');
     if (woodBadge) woodBadge.textContent = autoType || 'مخصص';
-    const prefixText = autoType === 'عروق' ? 'عروق ' : '';
+    const prefixText = (autoType === 'عروق' || autoType === 'قصاير') ? `${autoType} ` : '';
     const dimText = `${prefixText}${+(tM * 100).toFixed(2)}×${+(wM * 100).toFixed(2)} سم × ${+(lM).toFixed(2)} م`;
     document.getElementById('summary-dims-badge').textContent = dimText;
     document.getElementById('summary-dims-badge-2').textContent = dimText;
@@ -1273,9 +1286,11 @@
 
     const totalM3 = single * qty;
     const totalPrice = price > 0 ? totalM3 * price : 0;
-    const currentWoodType = detectWoodTypeFromDims(tM, wM);
+    const currentWoodType = detectWoodTypeFromDims(tM, wM, lM);
     const baseDim = `${+(tM * 100).toFixed(2)} × ${+(wM * 100).toFixed(2)} سم × ${+(lM).toFixed(2)} م`;
-    const dimLabel = currentWoodType === 'عروق' ? `عروق (${baseDim})` : baseDim;
+    const dimLabel = (currentWoodType === 'عروق' || currentWoodType === 'قصاير')
+      ? `${currentWoodType} (${baseDim})`
+      : baseDim;
 
     if (editingId) {
       const idx = allItems.findIndex(it => String(it.id) === String(editingId));
@@ -1340,6 +1355,10 @@
 
     document.getElementById('contractor-name').value = item.contractor;
 
+    selectedWoodType = item.dimLabel.includes('قصاير')
+      ? 'قصاير'
+      : (item.dimLabel.includes('عروق') ? 'عروق' : '');
+
     if (item.tVal !== undefined && item.wVal !== undefined && item.lVal !== undefined) {
       document.getElementById('thickness').value = item.tVal;
       document.getElementById('thickness-unit').value = item.tUnit || 'cm';
@@ -1349,7 +1368,6 @@
       document.getElementById('length-unit').value = item.lUnit || 'm';
     } else {
       const dimMatch = item.dimLabel.match(/([\d.]+)\s*×\s*([\d.]+)\s*سم\s*×\s*([\d.]+)\s*م/);
-      selectedWoodType = item.dimLabel.includes('عروق') ? 'عروق' : '';
       if (dimMatch) {
         document.getElementById('thickness').value = dimMatch[1];
         document.getElementById('thickness-unit').value = 'cm';
