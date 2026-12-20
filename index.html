@@ -1432,6 +1432,84 @@
     calculate();
   }
 
+
+  function classifyWoodCategory(item) {
+    const label = String((item && item.dimLabel) || '');
+    if (label.includes('قصاير')) return 'قصاير';
+    if (label.includes('عروق')) return 'عروق';
+    return 'ألواح';
+  }
+
+  function buildTypeSummaryHtml(items, compact = false) {
+    const order = ['ألواح', 'عروق', 'قصاير'];
+    const stats = {
+      'ألواح': { qty: 0, m3: 0, price: 0, count: 0 },
+      'عروق': { qty: 0, m3: 0, price: 0, count: 0 },
+      'قصاير': { qty: 0, m3: 0, price: 0, count: 0 }
+    };
+
+    items.forEach(it => {
+      const cat = classifyWoodCategory(it);
+      stats[cat].qty += Number(it.qty) || 0;
+      stats[cat].m3 += Number(it.totalM3) || 0;
+      stats[cat].price += Number(it.totalPrice) || 0;
+      stats[cat].count += 1;
+    });
+
+    const activeTypes = order.filter(k => stats[k].count > 0);
+    if (!activeTypes.length) return '';
+
+    const cards = activeTypes.map(cat => {
+      const s = stats[cat];
+      const icon = cat === 'عروق' ? 'fa-cubes-stacked' : (cat === 'قصاير' ? 'fa-ruler-horizontal' : 'fa-layer-group');
+      const priceText = s.price > 0
+        ? `${s.price.toLocaleString('en-US', { maximumFractionDigits: 2 })} ج`
+        : '-';
+      if (compact) {
+        return `
+          <div class="border border-slate-300 bg-slate-50/80 rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="font-black text-[#162849] flex items-center gap-1.5">
+              <i class="fa-solid ${icon} text-[#c8963e]"></i>
+              <span>${cat} (${s.count})</span>
+            </span>
+            <span class="font-bold text-slate-800">العدد: <strong>${s.qty}</strong> لوح</span>
+            <span class="font-extrabold text-[#162849]">التكعيب: <strong>${s.m3.toFixed(4)}</strong> م³</span>
+            <span class="font-extrabold text-emerald-800">الإجمالي: <strong>${priceText}</strong></span>
+          </div>
+        `;
+      }
+      return `
+        <div class="rounded-xl border border-wood-200 bg-wood-50/70 p-3 flex flex-col gap-1">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-black text-wood-950 flex items-center gap-1.5">
+              <i class="fa-solid ${icon} text-wood-600"></i>
+              <span>${cat}</span>
+            </span>
+            <span class="text-[11px] font-bold text-wood-700 bg-white border border-wood-200 px-2 py-0.5 rounded-md">${s.count} بند</span>
+          </div>
+          <div class="flex items-center justify-between text-xs pt-1 border-t border-wood-200/60">
+            <span class="text-slate-600 font-semibold">العدد: <strong class="text-slate-900">${s.qty}</strong></span>
+            <span class="text-slate-600 font-semibold">التكعيب: <strong class="text-wood-900">${s.m3.toFixed(4)} م³</strong></span>
+          </div>
+          <div class="text-xs font-extrabold text-emerald-700">
+            ${s.price > 0 ? priceText : 'بدون سعر'}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    return `
+      <div class="${compact ? 'space-y-1.5' : 'px-4 py-3 bg-white border-t border-wood-200 space-y-2'}">
+        <div class="text-xs font-black ${compact ? 'text-[#162849]' : 'text-wood-900 flex items-center gap-1.5'}">
+          ${compact ? 'تجميع حسب النوع (ألواح / عروق / قصاير):' : '<i class="fa-solid fa-layer-group text-wood-600"></i><span>تجميع حسب النوع (ألواح / عروق / قصاير)</span>'}
+        </div>
+        <div class="${compact ? 'grid grid-cols-1 sm:grid-cols-3 gap-2' : 'grid grid-cols-1 sm:grid-cols-3 gap-2.5'}">
+          ${cards}
+        </div>
+      </div>
+    `;
+  }
+
   function groupByContractor() {
     const map = {};
     allItems.forEach(it => {
@@ -1472,11 +1550,36 @@
       grandBoards += tBoards; grandM3 += tM3; grandPrice += tPrice;
       const progressPct = maxM3 > 0 ? Math.min(100, (tM3 / maxM3) * 100) : 0;
 
-      const rowsHtml = items.map((it, idx) => {
+      const catOrder = ['ألواح', 'عروق', 'قصاير'];
+      const orderedItems = [...items].sort((a, b) => catOrder.indexOf(classifyWoodCategory(a)) - catOrder.indexOf(classifyWoodCategory(b)));
+      const typeSummaryHtml = buildTypeSummaryHtml(items, false);
+      let rowNum = 0;
+      let lastCat = '';
+      const rowsHtml = orderedItems.map((it) => {
+        const cat = classifyWoodCategory(it);
         const isEditing = editingId && String(it.id) === String(editingId);
-        return `
+        let groupHeaderRow = '';
+        if (cat !== lastCat) {
+          lastCat = cat;
+          const catItems = orderedItems.filter(x => classifyWoodCategory(x) === cat);
+          const catQty = catItems.reduce((s, x) => s + (Number(x.qty) || 0), 0);
+          const catM3 = catItems.reduce((s, x) => s + (Number(x.totalM3) || 0), 0);
+          const catPrice = catItems.reduce((s, x) => s + (Number(x.totalPrice) || 0), 0);
+          groupHeaderRow = `
+            <tr class="bg-wood-100/80 text-wood-950 font-extrabold text-xs border-y border-wood-200">
+              <td colspan="2" class="py-1.5 px-3">نوع: ${escapeHtml(cat)}</td>
+              <td class="py-1.5 px-3 text-center">${catQty} لوح</td>
+              <td class="py-1.5 px-3"></td>
+              <td class="py-1.5 px-3 text-center">${catM3.toFixed(4)} م³</td>
+              <td class="py-1.5 px-3 text-center text-emerald-800">${catPrice > 0 ? catPrice.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' ج' : '-'}</td>
+              <td colspan="2"></td>
+            </tr>
+          `;
+        }
+        rowNum += 1;
+        return groupHeaderRow + `
         <tr class="${isEditing ? 'editing-row' : 'hover:bg-wood-50/60'} transition-colors">
-          <td class="py-2.5 px-3 text-slate-500 font-bold">${idx + 1}</td>
+          <td class="py-2.5 px-3 text-slate-500 font-bold">${rowNum}</td>
           <td class="py-2.5 px-3 font-semibold text-slate-800 whitespace-nowrap">${escapeHtml(it.dimLabel)}</td>
           <td class="py-2.5 px-3 text-center"><span class="inline-block bg-wood-100 text-wood-800 font-extrabold text-xs px-2 py-0.5 rounded-md">${it.qty}</span></td>
           <td class="py-2.5 px-3 text-center text-xs text-slate-500 font-mono">${it.singleM3.toFixed(5)}</td>
@@ -1562,6 +1665,7 @@
               </tfoot>
             </table>
           </div>
+          ${typeSummaryHtml}
         </div>
       `;
     });
@@ -1856,7 +1960,9 @@ const PRINT_MODE_KEY = 'wood_print_color_mode_v1';
     let totalM3 = 0;
     let totalPrice = 0;
 
-    const tbodyHtml = items.map((it, idx) => {
+    const catOrderContract = ['ألواح', 'عروق', 'قصاير'];
+    const orderedContractItems = [...items].sort((a, b) => catOrderContract.indexOf(classifyWoodCategory(a)) - catOrderContract.indexOf(classifyWoodCategory(b)));
+    const tbodyHtml = orderedContractItems.map((it, idx) => {
       const qty = Number(it.qty) || 0;
       const singleM3 = Number(it.singleM3) || 0;
       const itemM3 = Number(it.totalM3) || 0;
@@ -1890,6 +1996,8 @@ const PRINT_MODE_KEY = 'wood_print_color_mode_v1';
     }).join('');
 
     if (tbodyEl) tbodyEl.innerHTML = tbodyHtml;
+    const contractSummaryEl = document.getElementById('contract-type-summary');
+    if (contractSummaryEl) contractSummaryEl.innerHTML = buildTypeSummaryHtml(items, true);
     if (tfootEl) {
       const totalPriceLabel = totalPrice > 0
         ? `${totalPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ج`
@@ -2011,6 +2119,7 @@ const PRINT_MODE_KEY = 'wood_print_color_mode_v1';
                     <tfoot id="contract-items-tfoot"></tfoot>
                   </table>
                 </div>
+                <div id="contract-type-summary" class="pt-2"></div>
 
                 <!-- إقرار واستلام + اسم المقاول والتوقيع مباشرة أسفل الجدول -->
                 <div class="pt-2 space-y-3">
